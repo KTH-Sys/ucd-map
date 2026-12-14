@@ -9,15 +9,17 @@
 ![Three.js](https://img.shields.io/badge/three.js-r180-black?logo=threedotjs)
 ![WebGL 2](https://img.shields.io/badge/WebGL-2.0-990000?logo=webgl)
 ![Python](https://img.shields.io/badge/python-3.9%2B-3776AB?logo=python&logoColor=white)
+[![Live on Render](https://img.shields.io/badge/live-uc--davis--live.onrender.com-46E3B7?logo=render&logoColor=white)](https://uc-davis-live.onrender.com/)
 ![No dependencies to run](https://img.shields.io/badge/runtime%20deps-none-brightgreen)
 ![Unofficial](https://img.shields.io/badge/UC%20Davis-unofficial-022851)
+[![MIT License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 ![UC Davis Live simulator](Simulator%20preview.png)
 
 </div>
 
 > [!NOTE]
-> The live demo runs on a free server that sleeps when idle. If it hasn't been visited recently, the first load takes 30–60 seconds. The simulator page is about 21 MB, so it also takes a moment on slow connections.
+> The live demo is hosted on [Render](https://render.com) at **[uc-davis-live.onrender.com](https://uc-davis-live.onrender.com/)**, with the campus map at [/map](https://uc-davis-live.onrender.com/map). It runs on a free server that sleeps when idle. If it hasn't been visited recently, the first load takes 30–60 seconds. The simulator page is about 21 MB, so it also takes a moment on slow connections.
 
 ## What's inside
 
@@ -269,4 +271,4 @@ Please run the relevant build and tests before opening a PR. Keep the built HTML
 
 ## License
 
-A license for the project's own code has not been chosen yet. Until one is added, the code is all rights reserved. Third-party data, libraries and assets keep the licenses listed under [Data sources and credits](#data-sources-and-credits).
+The project's own code is released under the [MIT License](LICENSE). Third-party data, libraries and assets keep the licenses listed under [Data sources and credits](#data-sources-and-credits). The Egghead sculpture models and their reference photographs are not covered by the MIT License (see [Accuracy and disclaimer](#accuracy-and-disclaimer)).
