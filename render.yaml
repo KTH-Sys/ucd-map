@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: uc-davis-live
+    runtime: python
+    plan: free
+    buildCommand: echo "No build step; the pages are prebuilt HTML"
+    startCommand: python3 source/simulator/server.py
+    healthCheckPath: /healthz
+    envVars:
+      # Optional Unitrans live-bus token. Render asks for it when the Blueprint is created; leave blank to hide buses.
+      - key: SWIFTLY_AUTHORIZATION
+        sync: false
