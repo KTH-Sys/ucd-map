@@ -101,15 +101,60 @@ Campus map: drag to pan, scroll to zoom, right-drag or Shift-drag to tilt and ro
 
 The server is a single Python file that uses only the standard library. It serves both pages and acts as a cached proxy for the live data feeds, so it runs on any host that gives it a `PORT`.
 
-**Render (free tier).** This repo includes a [`render.yaml`](render.yaml) Blueprint.
+### Deploy on Render
 
-1. Fork this repository.
-2. In [Render](https://render.com), choose **New → Blueprint** and select your fork.
-3. Optionally, enter `SWIFTLY_AUTHORIZATION`, or leave it blank.
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/KTH-Sys/ucd-map)
 
-Your site will be at `https://<service-name>.onrender.com/`, with the campus map at `/map`.
+The repository includes a [`render.yaml`](render.yaml) Blueprint. It creates one free Python web service. The service has no build step and installs no packages, because both pages are already built and the server uses only the Python standard library.
 
-**Anywhere else:** run `PORT=8000 python3 source/simulator/server.py` behind any reverse proxy.
+#### Option A: Blueprint (recommended)
+
+1. Click **Deploy to Render** above. Or fork this repository, then in the [Render Dashboard](https://dashboard.render.com) choose **New → Blueprint** and connect your fork.
+2. Render reads `render.yaml` and lists one service, `uc-davis-live`. To get a different URL, change `name:` in `render.yaml` and push the change before this step.
+3. Render asks for `SWIFTLY_AUTHORIZATION`. Paste the full `Authorization` header value for the Unitrans vehicle feed, or leave it blank to run without live bus positions.
+4. Click **Deploy Blueprint**. The service shows **Live** once `/healthz` answers `ok`, which usually takes a minute or two.
+5. Open `https://<service-name>.onrender.com/` for the simulator and `/map` for the campus map.
+
+#### Option B: create the web service by hand
+
+In the Dashboard, choose **New → Web Service**, connect the repository, and enter:
+
+| Field | Value |
+|---|---|
+| Language | Python 3 |
+| Branch | `main` |
+| Root Directory | *(leave blank)* |
+| Build Command | `echo "No build step"` |
+| Start Command | `python3 source/simulator/server.py` |
+| Instance Type | Free |
+| Health Check Path (under **Advanced**) | `/healthz` |
+| Environment variable (optional) | `SWIFTLY_AUTHORIZATION` |
+
+Replace the default Build Command. It runs `pip install -r requirements.txt`, which fails because this repository has no `requirements.txt`.
+
+#### After the first deploy
+
+- **Updates:** Render redeploys automatically when you push to `main`. After you change anything in `source/`, rebuild the HTML files and commit them, because Render serves the committed files as they are.
+- **Cold starts:** a free instance sleeps after about 15 minutes without traffic, and the next visit wakes it in 30–60 seconds. A paid instance stays awake.
+- **Service URL:** if the service name is already taken, Render adds a suffix to the subdomain. Update the demo links at the top of this README to match.
+- **Google imagery:** if your Google Maps Platform key is restricted by referrer, add `https://<service-name>.onrender.com/*` to its allowed referrers.
+- **Bus token:** to add or change it later, open the service's **Environment** tab, edit `SWIFTLY_AUTHORIZATION` and save. Render restarts the service.
+
+#### Troubleshooting
+
+| Symptom | Cause and fix |
+|---|---|
+| Build fails with `requirements.txt` not found | The Build Command is still the default. Set it to `echo "No build step"`. |
+| Deploy times out with "no open ports detected" | The Start Command is wrong. It must be `python3 source/simulator/server.py`, run from the repository root, so the server binds to Render's `PORT`. |
+| `/vehicles` returns 204 | No bus token is set. Buses use the simulated routes or the timetable instead. This is expected. |
+| `/incidents` or `/weather` returns 503 | The upstream feed didn't respond. The server retries on the next request after its cache expires. |
+| The page loads slowly | `/` serves a 21 MB file. Browsers cache it for 10 minutes. |
+
+### Deploy anywhere else
+
+Run `PORT=8000 python3 source/simulator/server.py` behind any reverse proxy. The host needs Python 3.9+ and `curl`.
+
+### Routes
 
 | Route | Serves | Cache |
 |---|---|---|
