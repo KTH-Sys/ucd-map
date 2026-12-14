@@ -5,6 +5,7 @@ from pathlib import Path
 import os, sys, time, threading, webbrowser, subprocess, json, shutil
 from xml.etree import ElementTree as ET
 from functools import lru_cache
+from urllib.parse import urlsplit
 root=Path(__file__).resolve().parents[2]
 weather='https://api.open-meteo.com/v1/forecast?latitude=38.54&longitude=-121.754&current=temperature_2m,weather_code,cloud_cover,wind_speed_10m,wind_direction_10m,precipitation&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=America%2FLos_Angeles'
 traffic='https://quickmap.dot.ca.gov/data/chp-only.kml'
@@ -38,17 +39,18 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if not hosted and self.headers.get('Host')!=self.server.name:return self.send_error(403)
         mime='application/json';cache='no-store'
-        if self.path in pages:
-            body=(root/pages[self.path]).read_bytes()
+        path=urlsplit(self.path).path.rstrip('/') or '/'
+        if path in pages:
+            body=(root/pages[path]).read_bytes()
             mime='text/html; charset=utf-8'
             if hosted:cache='public, max-age=600'
-        elif self.path=='/healthz':body=b'ok';mime='text/plain'
-        elif self.path=='/favicon.ico':body=b''
-        elif self.path in ('/incidents','/weather','/vehicles'):
-            ttl={'/incidents':150,'/weather':600,'/vehicles':30}[self.path]
-            try:body=cached(self.path,int(time.time()/ttl))
+        elif path=='/healthz':body=b'ok';mime='text/plain'
+        elif path=='/favicon.ico':body=b''
+        elif path in ('/incidents','/weather','/vehicles'):
+            ttl={'/incidents':150,'/weather':600,'/vehicles':30}[path]
+            try:body=cached(path,int(time.time()/ttl))
             except Exception:return self.send_error(503)
-            if self.path=='/vehicles':mime='application/octet-stream'
+            if path=='/vehicles':mime='application/octet-stream'
         else:return self.send_error(404)
         self.send_response(200 if body else 204)
         self.send_header('Content-Type',mime);self.send_header('Cache-Control',cache)
