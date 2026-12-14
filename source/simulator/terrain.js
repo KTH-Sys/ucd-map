@@ -27,7 +27,8 @@ export function lawn(scene,canvas,path,m,rand){
  const mask=canvas(2100,1700);mask.scale(.5,.5);mask.translate(2450,1500)
  path(mask,m.grass,'white');path(mask,m.pitch,'white')
  for(const k of ['Street','Shared_w/Bike','Ped_Only','water'])path(mask,m[k],'black','black',.7)
- const coverage=mask.getImageData(0,0,2100,1700).data
+ const rgba=mask.getImageData(0,0,2100,1700).data,coverage=new Uint8Array(2100*1700)
+ for(let i=0;i<coverage.length;i++)coverage[i]=rgba[i*4]
  let p=[],c=[]
  for(let j=0;j<5;j++){
  const a=rand()*6.28,x=.045*Math.sin(a),z=.045*Math.cos(a),y=.04+rand()*.065
@@ -44,7 +45,7 @@ export function lawn(scene,canvas,path,m,rand){
  if(!mesh.visible||last.distanceToSquared(pos)<8)return
  last.copy(pos);let n=0
  for(let x=Math.floor(pos.x)-14;x<pos.x+14;x++)for(let z=Math.floor(pos.z)-14;z<pos.z+14;z++){
- if(coverage[(Math.floor((x+2450)/2)+Math.floor((z+1500)/2)*2100)*4]<254)continue
+ if(coverage[Math.floor((x+2450)/2)+Math.floor((z+1500)/2)*2100]<254)continue
  let seed=(x*71343+z*2137+891733771)%2147483647
  function random(){return (seed=seed*16807%2147483647)/2147483647}
  for(let i=0;i<31;i++){

@@ -55,7 +55,10 @@ export function design(b){
  return b.a<120?5:b.stories<3?0:3
 }
 export function surface(k,ctx,rand,tex){
- const albedo=ctx(1536,1024),glow=ctx(1536,1024)
+ // Half resolution on phones and tablets: 20 of these canvases would otherwise take about 250 MB with their GPU copies.
+ const scale=matchMedia('(pointer:coarse)').matches?.5:1
+ const albedo=ctx(1536*scale,1024*scale),glow=ctx(1536*scale,1024*scale)
+ albedo.scale(scale,scale);glow.scale(scale,scale)
  const base=['#d7cbb6','#ac6951','#c6bfaf','#b3b3a9','#dbbd9e','#c2beb0','#a49f93','#d5d5cb','#b45d43','#c7b297'][k]
  const wide=[98,91,187,176,107,42,192,164,71,151][k],ht=[157,133,142,188,145,52,151,181,125,195][k]
  albedo.fillStyle=base;albedo.fillRect(0,0,1536,1024);glow.fillStyle='#000';glow.fillRect(0,0,1536,1024)

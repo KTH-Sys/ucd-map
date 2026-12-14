@@ -19,6 +19,10 @@ export const scene=new T.Scene(),camera=new T.PerspectiveCamera(61,1,.09,3300)
 export const renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'})
 document.getElementById('world').append(renderer.domElement)
 const V=T.Vector3, C=T.Color, PI=Math.PI
+// Phones and tablets: smaller textures, so the page fits in mobile Safari's per-tab memory limit.
+const mobile=matchMedia('(pointer:coarse)').matches
+function shrink(img,max){const k=max/Math.max(img.width,img.height);if(k>=1)return img
+ const c=canvas(Math.round(img.width*k),Math.round(img.height*k));c.drawImage(img,0,0,c.canvas.width,c.canvas.height);return c.canvas}
 let seed=2301
 const rand=()=>((seed=seed*16807%2147483647)/2147483647)
 function canvas(w,h=w){const c=document.createElement('canvas');c.width=w;c.height=h;return c.getContext('2d',{willReadFrequently:false})}
@@ -60,10 +64,14 @@ path(obstacle,m.water,'#ff0000','#ff0000',1)
 for(const v of b){const red='rgb('+Math.ceil(v.h)+',0,0)';path(obstacle,v.p,red,red,1.1)}
 for(let i=0;i<t.length;i+=3){obstacle.fillStyle='#050000';obstacle.fillRect(t[i]-.37,t[i+1]-.37,.74,.74)}
 obstacle.fillStyle='#100000';obstacle.beginPath();obstacle.arc(99.4,126.65,3.35,0,2*PI);obstacle.fill()
-let heights=obstacle.getImageData(0,0,4200,3400).data
+// Keep one byte per meter (the height, or 0 where the cell is open) instead of the 57 MB RGBA copy.
+let heights
+function readHeights(){const d=obstacle.getImageData(0,0,4200,3400).data,h=new Uint8Array(4200*3400)
+ for(let i=0;i<h.length;i++)if(d[i*4+3]>105)h[i]=d[i*4]
+ heights=h}
+readHeights()
 export function height(x,z){if(x< -2260||x>1550||z< -1300||z>1720)return 500
-const i=(Math.floor(x+2450)+Math.floor(z+1500)*4200)*4
-return bridgeObstacle(x,z)??(heights[i+3]>105?heights[i]:0)}
+return bridgeObstacle(x,z)??heights[Math.floor(x+2450)+Math.floor(z+1500)*4200]}
 mini.scale(.5,.5);mini.translate(2450,1500);mini.fillStyle='#2d454e';mini.fillRect(-2450,-1500,4200,3400)
 for(const [k,c] of Object.entries({campus:'#284d46',grass:'#3a7252',pitch:'#498456',water:'#3d90b9',Parking:'#405562',Street:'#9aaab0','Shared_w/Bike':'#839b9b',Ped_Only:'#648384'}))path(mini,m[k],c)
 for(const v of b)path(mini,v.p,'#8998a6','#182e42',1.6)
@@ -71,7 +79,7 @@ const packed='BUNDLE_HERE',asset={},wait=[]
 for(const [name,value] of Object.entries(packed)){
  const i=new Image();i.src='data:image/jpeg;base64,'+value
  const a=new T.Texture(i);a.colorSpace=T.SRGBColorSpace;a.anisotropy=4;a.wrapS=a.wrapT=T.RepeatWrapping
- asset[name]=a;wait.push(i.decode().then(()=>a.needsUpdate=true))
+ asset[name]=a;wait.push(i.decode().then(()=>{if(mobile){a.image=shrink(i,2048);if(a.image!==i)i.src=''}a.needsUpdate=true}))
 }
 const image=new Image();image.src='data:image/jpeg;base64,PHOTO_HERE'
 const arc=b.find(v=>v.n==='Activities and Recreation Center')
@@ -80,11 +88,23 @@ arc.p=[[perimeter.slice(0,146).concat([-452.5*4,-317*4,-439*4,-317*4],perimeter.
 const updateGarden=garden(scene,m.water)
 buildLandmarks(scene,obstacle,b,asset.treesky,lamps)
 creek(scene,m.water,asset.treesky)
-wait.push(placeArt(scene,obstacle).then(()=>{heights=obstacle.getImageData(0,0,4200,3400).data}))
+// The sculptures are the last obstacles drawn; after them the canvas is no longer needed.
+wait.push(placeArt(scene,obstacle).then(()=>{readHeights();obstacle.canvas.width=obstacle.canvas.height=1}))
 export const ready=Promise.all([...wait,image.decode()])
-const photo=new T.Texture(image);photo.colorSpace=T.SRGBColorSpace;photo.anisotropy=8;ready.then(()=>photo.needsUpdate=true)
-const lightmap=canvas(2048)
-lightmap.scale(2048/4200,2048/4200);lightmap.translate(2450,1900)
+// Phones and tablets: once a static vertex array is on the GPU, drop the JavaScript copy (about 150 MB).
+// Nothing reads campus geometry back after loading; only the rain and instance matrices change, and they are skipped.
+// Without those copies a lost WebGL context can't be rebuilt, so reload the page instead.
+if(mobile)ready.then(()=>{
+ const free=function(){this.array=null}
+ scene.traverse(o=>{const g=o.geometry;if(!g?.isBufferGeometry)return
+  // Culling and instanced meshes need bounds later; compute them while the vertices are still here.
+  if(!g.boundingSphere)g.computeBoundingSphere();if(!g.boundingBox)g.computeBoundingBox()
+  for(const a of [...Object.values(g.attributes),g.index])if(a&&a.usage===T.StaticDrawUsage&&!a.isInstancedBufferAttribute&&!a.isInterleavedBufferAttribute)a.onUpload(free)})
+ renderer.domElement.addEventListener('webglcontextrestored',()=>location.reload())
+})
+const photo=new T.Texture(image);photo.colorSpace=T.SRGBColorSpace;photo.anisotropy=8;ready.then(()=>{if(mobile)photo.image=shrink(image,2048);photo.needsUpdate=true})
+const lightSize=mobile?1024:2048,lightmap=canvas(lightSize)
+lightmap.scale(lightSize/4200,lightSize/4200);lightmap.translate(2450,1900)
 lightmap.fillStyle='black';lightmap.fillRect(-2450,-1900,4200,4200)
 const halo=canvas(64)
 let g=halo.createRadialGradient(32,32,0,32,32,32)
@@ -94,10 +114,11 @@ for(const [x,z,h] of lamps){
  const r=Math.min(20,3+h*1.62)
  lightmap.drawImage(halo.canvas,x-r,z-r,2*r,2*r)
 }
-const base=canvas(3840)
-base.scale(3840/4200,3840/4200);base.translate(2450,1900)
+const baseSize=mobile?2048:3840,base=canvas(baseSize)
+base.scale(baseSize/4200,baseSize/4200);base.translate(2450,1900)
 ready.then(()=>{
- base.drawImage(image,-2450,-1900,4200,4200)
+ base.drawImage(photo.image,-2450,-1900,4200,4200)
+ if(photo.image!==image)image.src=''
  path(base,m.campus,'#79836718')
  path(base,m.grass,'#728b44aa');path(base,m.pitch,'#7d934d81');path(base,m.water,'#344f50b8')
  path(base,m.Street,'#656765ab','#c4bda8',.7)
@@ -250,7 +271,6 @@ const rimMat=new T.LineBasicMaterial({color:'#acafa9'});scene.add(new T.LineSegm
 const sun=new T.DirectionalLight(0xffefcf,2),ambient=new T.HemisphereLight(0xddedff,0xf2d6ae,1.4)
 scene.add(sun,ambient,sun.target)
 sun.target.userData.live=true
-const mobile=matchMedia('(pointer:coarse)').matches
 renderer.shadowMap.enabled=true
 renderer.shadowMap.type=T.PCFShadowMap
 sun.castShadow=true;sun.shadow.mapSize.setScalar(mobile?1024:2048)
@@ -299,7 +319,7 @@ const skyMat=new T.ShaderMaterial({
 const sky=new T.Mesh(new T.SphereGeometry(2600,36,24),skyMat);sky.renderOrder=-2;sky.userData.live=true;scene.add(sky)
 const rainGeo=new T.BufferGeometry(),drops=new Float32Array(2400*6)
 for(let i=0;i<drops.length;i+=6){drops[i]=rand()*50-25;drops[i+1]=rand()*40-16;drops[i+2]=rand()*50-25}
-rainGeo.setAttribute('position',new T.BufferAttribute(drops,3))
+rainGeo.setAttribute('position',new T.BufferAttribute(drops,3).setUsage(T.DynamicDrawUsage))
 const rain=new T.LineSegments(rainGeo,new T.LineBasicMaterial({color:0xb3d6ff,transparent:true,opacity:.44,depthWrite:false}));rain.frustumCulled=false;rain.userData.live=true;scene.add(rain)
 const U=skyMat.uniforms
 // Shared with the photorealistic tiles, which carry baked daylight.
